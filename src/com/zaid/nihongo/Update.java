@@ -23,7 +23,7 @@ public final class Update {
     public static final String REPO = "japanese-kana";
     public static final String TAG_PREFIX = "japanese-kana-v";
     /** The installed version; bumped with the manifest on every build. */
-    public static final String VERSION = "1.4.3";
+    public static final String VERSION = "1.4.4";
 
     public static class Release {
         public String version = "";
@@ -79,8 +79,9 @@ public final class Update {
             Release rel = new Release();
             rel.version = tag.substring(TAG_PREFIX.length());
             rel.title = o.optString("name", tag);
-            rel.notes = shortNotes(o.optString("body", ""));
-            rel.fullNotes = cleanNotes(o.optString("body", ""));
+            String body = sanitize(o.optString("body", ""));
+            rel.notes = shortNotes(body);
+            rel.fullNotes = cleanNotes(body);
             rel.pageUrl = o.optString("html_url", "");
             JSONArray assets = o.optJSONArray("assets");
             if (assets != null) {
@@ -112,6 +113,82 @@ public final class Update {
             if (sb.length() > 220) break;
         }
         return sb.toString();
+    }
+
+    /**
+     * Keeps only what the app's fonts can draw. Emoji, arrows, dingbats, CJK brackets and any
+     * other codepoint outside Arabic, Latin, digits and plain punctuation are dropped, so a release
+     * body can never reach the screen as a row of empty boxes. CJK brackets become the Arabic
+     * guillemets the rest of the app uses.
+     */
+    public static String sanitize(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == '\u200D' || cp == '\uFE0F' || cp == '\u20E3' || cp == '\u200B') continue;
+            if (cp >= 0x1F000) continue;                       // emoji
+            if (cp >= 0x2600 && cp <= 0x27BF) continue;        // symbols and dingbats
+            if (cp >= 0x2190 && cp <= 0x21FF) continue;        // arrows
+            if (cp >= 0x2B00 && cp <= 0x2BFF) continue;
+            if (cp >= 0xFE00 && cp <= 0xFE0F) continue;
+            if (cp == '\u300C' || cp == '\u300E' || cp == '\u3010' || cp == '\u3014') { sb.append('\u00AB'); continue; }
+            if (cp == '\u300D' || cp == '\u300F' || cp == '\u3011' || cp == '\u3015') { sb.append('\u00BB'); continue; }
+            if (drawable(cp)) sb.appendCodePoint(cp);
+            else sb.append(' ');
+        }
+        // squeeze runs of spaces and trim every line
+        StringBuilder out = new StringBuilder(sb.length());
+        boolean space = false;
+        for (int i = 0; i < sb.length(); i++) {
+            char c = sb.charAt(i);
+            if (c == ' ' || c == '\t') {
+                if (!space) out.append(' ');
+                space = true;
+            } else if (c == '\n') {
+                while (out.length() > 0 && out.charAt(out.length() - 1) == ' ') out.deleteCharAt(out.length() - 1);
+                out.append('\n');
+                space = false;
+            } else {
+                out.append(c);
+                space = false;
+            }
+        }
+        return out.toString().trim();
+    }
+
+    /** True for the scripts and marks the app's fonts actually carry. */
+    private static boolean drawable(int cp) {
+        if (cp == ' ' || cp == '\n' || cp == '\t') return true;
+        if (cp >= '0' && cp <= '9') return true;
+        if (cp >= 'A' && cp <= 'Z') return true;
+        if (cp >= 'a' && cp <= 'z') return true;
+        if (cp >= 0x00C0 && cp <= 0x024F) return true;   // accented Latin
+        if (cp >= 0x0600 && cp <= 0x06FF) return true;   // Arabic
+        if (cp >= 0x0750 && cp <= 0x077F) return true;
+        if (cp >= 0x08A0 && cp <= 0x08FF) return true;
+        if (cp >= 0xFB50 && cp <= 0xFDFF) return true;   // Arabic presentation forms
+        if (cp >= 0xFE70 && cp <= 0xFEFF) return true;
+        if (cp >= 0x3040 && cp <= 0x30FF) return true;   // kana, used in the word screens
+        if (cp >= 0x4E00 && cp <= 0x9FFF) return true;   // kanji
+        if (cp >= 0x3400 && cp <= 0x4DBF) return true;
+        switch (cp) {
+            case '.': case ',': case ':': case ';': case '!': case '?':
+            case '-': case '_': case '(': case ')': case '[': case ']':
+            case '\u00AB': case '\u00BB': case '"': case '\'': case '/': case '\\': case '|':
+            case '%': case '+': case '=': case '*': case '#': case '@': case '&': case '~': case '^': case '$':
+            case '\u060C': case '\u061B': case '\u061F': case '\u066A': case '\u0640':
+            case '\u2022': case '\u00B7': case '\u2013': case '\u2014': case '\u00D7':
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** What the update dialog shows: the sanitised body as plain bullet lines. */
+    public static String notesFor(String body) {
+        return cleanNotes(sanitize(body));
     }
 
     /** The whole release body as plain lines: no markdown headers, no ** or ` marks. */

@@ -22,7 +22,7 @@ echo "== aapt2 link =="
   -R "$OUT/res.zip" -A "$APP/assets" \
   --java "$OUT/gen" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 12 --version-name 1.4.3 \
+  --version-code 13 --version-name 1.4.4 \
   --no-version-vectors --auto-add-overlay
 
 echo "== javac =="
@@ -43,8 +43,8 @@ echo "== zipalign =="
 echo "== sign =="
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias nihongo --ks-pass "pass:$PASS" \
   --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-  --out "$OUT/JapaneseKana-1.4.3.apk" "$OUT/aligned.apk"
+  --out "$OUT/JapaneseKana-1.4.4.apk" "$OUT/aligned.apk"
 
 echo "== verify =="
-"$BT/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$OUT/JapaneseKana-1.4.3.apk"
-ls -l "$OUT/JapaneseKana-1.4.3.apk"
+"$BT/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$OUT/JapaneseKana-1.4.4.apk"
+ls -l "$OUT/JapaneseKana-1.4.4.apk"
