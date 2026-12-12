@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.zaid.nihongo"
-    android:versionCode="11"
-    android:versionName="1.4.2">
+    android:versionCode="12"
+    android:versionName="1.4.3">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- the in-app updater hands the downloaded APK to the system package installer -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -41,6 +43,13 @@
         <activity android:name=".QuizActivity" android:exported="false" />
         <activity android:name=".ProgressActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+
+        <!-- serves the downloaded APK to the installer from cacheDir/updates, read-only, not exported -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.zaid.nihongo.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="false">

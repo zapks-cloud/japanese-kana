@@ -30,7 +30,7 @@ public final class Backup {
         JSONObject root = new JSONObject();
         root.put("app", "com.zaid.nihongo");
         root.put("format", FORMAT);
-        root.put("version", "1.4.2");
+        root.put("version", "1.4.3");
         root.put("exported_at", System.currentTimeMillis());
 
         JSONObject prefs = new JSONObject();

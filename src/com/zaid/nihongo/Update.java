@@ -23,12 +23,14 @@ public final class Update {
     public static final String REPO = "japanese-kana";
     public static final String TAG_PREFIX = "japanese-kana-v";
     /** The installed version; bumped with the manifest on every build. */
-    public static final String VERSION = "1.4.2";
+    public static final String VERSION = "1.4.3";
 
     public static class Release {
         public String version = "";
         public String title = "";
         public String notes = "";
+        /** The whole release body, cleaned for the update dialog. */
+        public String fullNotes = "";
         public String apkUrl = "";
         public String pageUrl = "";
         public long apkSize = 0;
@@ -61,7 +63,12 @@ public final class Update {
             c.disconnect();
         }
 
-        JSONArray arr = new JSONArray(sb.toString());
+        return parse(sb.toString());
+    }
+
+    /** Picks the newest release tag and its APK asset out of the releases JSON. */
+    public static Release parse(String json) throws Exception {
+        JSONArray arr = new JSONArray(json);
         Release best = null;
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
@@ -73,6 +80,7 @@ public final class Update {
             rel.version = tag.substring(TAG_PREFIX.length());
             rel.title = o.optString("name", tag);
             rel.notes = shortNotes(o.optString("body", ""));
+            rel.fullNotes = cleanNotes(o.optString("body", ""));
             rel.pageUrl = o.optString("html_url", "");
             JSONArray assets = o.optJSONArray("assets");
             if (assets != null) {
@@ -104,6 +112,27 @@ public final class Update {
             if (sb.length() > 220) break;
         }
         return sb.toString();
+    }
+
+    /** The whole release body as plain lines: no markdown headers, no ** or ` marks. */
+    private static String cleanNotes(String body) {
+        if (body == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String line : body.split("\n")) {
+            String t = line.trim();
+            if (t.isEmpty()) {
+                if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append("\n");
+                continue;
+            }
+            t = t.replaceAll("^#+\\s*", "");
+            t = t.replace("**", "").replace("`", "");
+            boolean bullet = t.startsWith("- ") || t.startsWith("* ");
+            if (bullet) t = t.substring(2);
+            if (t.isEmpty()) continue;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(bullet ? "• " : "").append(t);
+        }
+        return sb.toString().trim();
     }
 
     /** 1.4.10 is newer than 1.4.9, which string comparison gets wrong. */
@@ -157,6 +186,152 @@ public final class Update {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
         } catch (Exception ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------ in-app download
+
+    /** Progress and completion callbacks, both delivered on the main thread. */
+    public interface Progress { void onProgress(int percent, long done, long total); }
+    public interface Done { void onDone(java.io.File apk, String error); }
+
+    /**
+     * Downloads the release APK into cacheDir/updates off the main thread, reporting progress as a
+     * percentage. Cancel deletes the partial file; a size mismatch counts as a failure.
+     */
+    public static class Downloader {
+        private final Context ctx;
+        private final Release rel;
+        private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        private volatile boolean cancelled;
+        private volatile boolean finished;
+        private HttpURLConnection conn;
+        private Thread thread;
+
+        public Downloader(Context c, Release r) { this.ctx = c; this.rel = r; }
+
+        public java.io.File file() {
+            String name = "JapaneseKana-" + rel.version + ".apk";
+            return new java.io.File(ApkProvider.dir(ctx), name);
+        }
+
+        public boolean isFinished() { return finished; }
+
+        public void cancel() {
+            cancelled = true;
+            if (conn != null) try { conn.disconnect(); } catch (Exception ignored) { }
+            if (thread != null) thread.interrupt();
+            final java.io.File f = file();
+            ui.post(new Runnable() {
+                public void run() { if (f.exists() && !finished) f.delete(); }
+            });
+        }
+
+        public void start(final Progress p, final Done d) {
+            thread = new Thread(new Runnable() {
+                public void run() {
+                    java.io.File out = file();
+                    String error = null;
+                    try {
+                        if (out.exists()) out.delete();
+                        conn = (HttpURLConnection) new URL(rel.apkUrl).openConnection();
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(20000);
+                        conn.setRequestProperty("Accept", "application/octet-stream");
+                        conn.setRequestProperty("User-Agent", "nihongo-android");
+                        conn.setInstanceFollowRedirects(true);
+                        int code = conn.getResponseCode();
+                        if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                        long total = conn.getContentLength();
+                        if (total <= 0) total = rel.apkSize;
+                        java.io.InputStream in = conn.getInputStream();
+                        java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                        byte[] buf = new byte[32768];
+                        long done = 0;
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            if (cancelled) throw new Exception("cancelled");
+                            fos.write(buf, 0, n);
+                            done += n;
+                            final int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
+                            final long dnow = done, dtot = total;
+                            ui.post(new Runnable() {
+                                public void run() { if (!cancelled) p.onProgress(pct, dnow, dtot); }
+                            });
+                        }
+                        fos.flush();
+                        fos.close();
+                        in.close();
+                        if (cancelled) throw new Exception("cancelled");
+                        if (rel.apkSize > 0 && out.length() != rel.apkSize) {
+                            throw new Exception("size " + out.length() + " != " + rel.apkSize);
+                        }
+                        if (out.length() == 0) throw new Exception("empty file");
+                        finished = true;
+                    } catch (Exception e) {
+                        if (!cancelled) error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                        if (out.exists()) out.delete();
+                    } finally {
+                        if (conn != null) try { conn.disconnect(); } catch (Exception ignored) { }
+                    }
+                    final String err = error;
+                    final java.io.File result = (error == null && !cancelled) ? out : null;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (!cancelled) d.onDone(result, err);
+                        }
+                    });
+                }
+            }, "update-download");
+            thread.start();
+        }
+    }
+
+    /** True when this Android version lets the app hand an APK to the installer. */
+    public static boolean canInstall(Context c) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                return c.getPackageManager().canRequestPackageInstalls();
+            }
+            return true;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** Opens this app's "install unknown apps" page so he can allow it once. */
+    public static boolean openInstallSettings(Context c) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + c.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(i);
+                return true;
+            }
+            Intent i = new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Hands the downloaded APK to the system package installer. False means: open the browser. */
+    public static boolean install(Context c, java.io.File apk) {
+        if (apk == null || !apk.exists()) return false;
+        try {
+            Uri uri = ApkProvider.uriFor(apk.getName());
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, ApkProvider.MIME);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (i.resolveActivity(c.getPackageManager()) == null) return false;
+            c.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 }

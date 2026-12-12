@@ -345,25 +345,28 @@ public abstract class BaseActivity extends Activity {
         }, "update-check").start();
     }
 
+    /** The update card. If it cannot be built for any reason, a plain dialog still offers the link. */
     private void showUpdate(final Update.Release rel) {
-        StringBuilder msg = new StringBuilder();
-        msg.append(Lang.s("الإصدار الجديد: ")).append(rel.version);
-        if (rel.apkSize > 0) msg.append("   •   ").append(Update.size(rel.apkSize));
-        msg.append("\n");
-        if (!rel.notes.isEmpty()) msg.append("\n").append(rel.notes).append("\n");
-        msg.append("\n").append(Lang.s("التنزيل يفتح الرابط في المتصفح، ثم تثبّت الملف فوق النسخة الحالية."));
-
-        new AlertDialog.Builder(dialogContext())
-                .setTitle(Lang.s("يتوفر تحديث جديد"))
-                .setMessage(msg.toString())
-                .setPositiveButton(Lang.s("تنزيل"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { Update.download(BaseActivity.this, rel); }
-                })
-                .setNegativeButton(Lang.s("لاحقًا"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        Store.get(BaseActivity.this).setUpdateDismissed(rel.version);
-                    }
-                })
-                .show();
+        try {
+            new UpdateDialog(this, rel).show();
+        } catch (Throwable t) {
+            StringBuilder msg = new StringBuilder();
+            msg.append(Lang.s("الإصدار الجديد: ")).append(rel.version);
+            if (rel.apkSize > 0) msg.append("   •   ").append(Update.size(rel.apkSize));
+            msg.append("\n");
+            if (!rel.notes.isEmpty()) msg.append("\n").append(rel.notes).append("\n");
+            new AlertDialog.Builder(dialogContext())
+                    .setTitle(Lang.s("يتوفر إصدار جديد"))
+                    .setMessage(msg.toString())
+                    .setPositiveButton(Lang.s("تنزيل"), new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) { Update.download(BaseActivity.this, rel); }
+                    })
+                    .setNegativeButton(Lang.s("لاحقًا"), new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            Store.get(BaseActivity.this).setUpdateDismissed(rel.version);
+                        }
+                    })
+                    .show();
+        }
     }
 }
