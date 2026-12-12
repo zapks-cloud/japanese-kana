@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "version": 1,
+    "note_ar": "ملف المفردات. كل كلمة فيها: japanese (الكتابة اليابانية)، reading_ar (النطق بالحروف العربية)، meaning_ar (المعنى بالعربية)، group (معرّف المجموعة)، source (المصدر). الكلمات الحالية عشر كلمات تجريبية من التحيات والأرقام الأساسية فقط، ومصدرها مكتوب «تجريبي - يحتاج مراجعة».",
+    "groups_ar": "المجموعات الفارغة (الأيام، العائلة، الطعام) موجودة لتستورد فيها لاحقا، ولا تحتوي كلمات.",
+    "schema": {
+      "japanese": "الكتابة اليابانية",
+      "reading_ar": "النطق بالحروف العربية",
+      "meaning_ar": "المعنى بالعربية",
+      "group": "معرّف المجموعة مثل greetings",
+      "source": "اسم الدرس أو القناة"
+    }
+  },
+  "groups": [
+    {"id": "greetings", "ar": "التحيات", "order": 1},
+    {"id": "numbers", "ar": "الأرقام", "order": 2},
+    {"id": "days", "ar": "الأيام", "order": 3},
+    {"id": "family", "ar": "العائلة", "order": 4},
+    {"id": "food", "ar": "الطعام", "order": 5}
+  ],
+  "words": [
+    {"id": "w-konnichiwa", "japanese": "こんにちは", "reading_ar": "كونّيتشيوا", "meaning_ar": "مرحبا (تحية النهار)", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-ohayou", "japanese": "おはよう", "reading_ar": "أوهايو", "meaning_ar": "صباح الخير", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-arigatou", "japanese": "ありがとう", "reading_ar": "أريغاتو", "meaning_ar": "شكرا", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-sayounara", "japanese": "さようなら", "reading_ar": "سايونارا", "meaning_ar": "وداعا", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-hai", "japanese": "はい", "reading_ar": "هاي", "meaning_ar": "نعم", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-iie", "japanese": "いいえ", "reading_ar": "إييه", "meaning_ar": "لا", "group": "greetings", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-ichi", "japanese": "いち", "reading_ar": "إيتشي", "meaning_ar": "واحد (1)", "group": "numbers", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-ni", "japanese": "に", "reading_ar": "ني", "meaning_ar": "اثنان (2)", "group": "numbers", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-san", "japanese": "さん", "reading_ar": "سان", "meaning_ar": "ثلاثة (3)", "group": "numbers", "source": "تجريبي - يحتاج مراجعة"},
+    {"id": "w-yon", "japanese": "よん", "reading_ar": "يون", "meaning_ar": "أربعة (4)", "group": "numbers", "source": "تجريبي - يحتاج مراجعة"}
+  ]
+}
