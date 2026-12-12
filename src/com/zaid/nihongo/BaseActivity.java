@@ -253,13 +253,60 @@ public abstract class BaseActivity extends Activity {
     }
 
     protected void open(Class<?> c) {
-        startActivity(new Intent(this, c));
+        try {
+            startActivity(new Intent(this, c));
+        } catch (Throwable t) {
+            info(Lang.s("تعذر فتح الشاشة"), reason(t));
+        }
     }
 
     protected void open(Class<?> c, String key, String value) {
         Intent i = new Intent(this, c);
         i.putExtra(key, value);
-        startActivity(i);
+        try {
+            startActivity(i);
+        } catch (Throwable t) {
+            info(Lang.s("تعذر فتح الشاشة"), reason(t));
+        }
+    }
+
+    /** The one-line reason a screen failed, for the error card and the failure dialog. */
+    protected String reason(Throwable t) {
+        if (t == null) return Lang.s("خطأ غير معروف");
+        String m = t.getMessage();
+        String s = t.getClass().getSimpleName() + (m == null || m.isEmpty() ? "" : ": " + m);
+        return s.length() > 320 ? s.substring(0, 320) + "…" : s;
+    }
+
+    /**
+     * Replaces the screen with a card that says what went wrong and offers «أعد المحاولة»,
+     * so a failed build never closes the app.
+     */
+    protected void showError(final Throwable t, final Runnable retry) {
+        if (root == null) return;
+        try {
+            root.removeAllViews();
+            setScene(R.drawable.bg_night_plain, R.drawable.bg_light_plain);
+            topBar(Lang.s("خطأ في الشاشة"), 1);
+            LinearLayout box = scrollBody();
+            LinearLayout card = Ui.card(this, P, 20, true);
+            card.addView(Ui.tv(this, Lang.s("تعذر عرض هذه الشاشة"), 16, P.ink, true));
+            card.addView(Ui.tv(this, Lang.s("السبب: ") + reason(t), 12, P.muted, false));
+            TextView again = Ui.button(this, P, Lang.s("أعد المحاولة"), P.primary, P.onPrimary, 14);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(this, 14);
+            again.setLayoutParams(lp);
+            again.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (retry != null) retry.run();
+                }
+            });
+            card.addView(again);
+            box.addView(card);
+        } catch (Throwable ignored) {
+            // If even the error card cannot be drawn, the back button in the top bar remains.
+        }
     }
 
     protected void restart() { recreate(); }

@@ -24,6 +24,18 @@ public class ParticlesActivity extends BaseActivity {
     }
 
     private void render() {
+        try {
+            buildScreen();
+        } catch (Throwable t) {
+            showError(t, retryBuild);
+        }
+    }
+
+    private final Runnable retryBuild = new Runnable() {
+        public void run() { render(); }
+    };
+
+    private void buildScreen() {
         root.removeAllViews();
         setScene(R.drawable.bg_night_plain, R.drawable.bg_light_plain);
         topBar("القواعد", 1);

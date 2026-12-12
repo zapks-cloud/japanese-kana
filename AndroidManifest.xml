@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.zaid.nihongo"
-    android:versionCode="10"
-    android:versionName="1.4.1">
+    android:versionCode="11"
+    android:versionName="1.4.2">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -31,6 +31,10 @@
         <activity android:name=".AlphabetActivity" android:exported="false" />
         <activity android:name=".KanaDetailActivity" android:exported="false" />
         <activity android:name=".VocabActivity" android:exported="false" />
+        <activity android:name=".WordsActivity" android:exported="false" />
+        <activity android:name=".SentencesActivity" android:exported="false" />
+        <activity android:name=".ParticlesActivity" android:exported="false" />
+        <activity android:name=".OrderActivity" android:exported="false" />
         <activity android:name=".ImportActivity" android:exported="false" />
         <activity android:name=".WritingActivity" android:exported="false" />
         <activity android:name=".ReviewActivity" android:exported="false" />

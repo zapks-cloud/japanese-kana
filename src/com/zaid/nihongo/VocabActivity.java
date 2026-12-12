@@ -1,18 +1,45 @@
 package com.zaid.nihongo;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * المفردات: a search field pinned above the scroll area, then either the topic/level cards or the
+ * search results. Typing filters every stored word by Japanese, kana, romaji, Arabic meaning,
+ * English meaning, part of speech or topic, in both the topic and the level view.
+ */
 public class VocabActivity extends BaseActivity {
 
-    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final int PAGE = 40;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private int waitTicks = 0;
     private boolean byTopic = true;
+
+    private String query = "";
+    private EditText search;
+    private boolean searchHadFocus = false;
+    private LinearLayout resultsBox;
+    private LinearLayout resultsFooter;
+    private TextView countLine;
+    private final List<Word> matches = new ArrayList<Word>();
+    private int shown = 0;
+    private Runnable pendingSearch;
+
+    private final Runnable retryBuild = new Runnable() {
+        public void run() { render(); }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -29,17 +56,84 @@ public class VocabActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        if (pendingSearch != null) ui.removeCallbacks(pendingSearch);
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 
     private void render() {
+        try {
+            buildScreen();
+        } catch (Throwable t) {
+            showError(t, retryBuild);
+        }
+    }
+
+    private void buildScreen() {
         root.removeAllViews();
         setScene(R.drawable.bg_night_plain, R.drawable.bg_light_plain);
         topBar(Lang.s("المفردات"), 1, R.drawable.ic_import, new View.OnClickListener() {
             public void onClick(View v) { open(ImportActivity.class); }
         });
+        addSearchField();
         LinearLayout body = scrollBody();
+        fillBody(body);
+    }
+
+    // ------------------------------------------------------------- search field
+
+    private void addSearchField() {
+        searchHadFocus = search != null && search.hasFocus();
+        search = new EditText(this);
+        search.setHint(Lang.s("ابحث: ياباني، كانا، روماجي أو المعنى"));
+        search.setHintTextColor(P.muted);
+        search.setTextColor(P.ink);
+        search.setTextSize(14);
+        search.setSingleLine(true);
+        search.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        search.setTextDirection(View.TEXT_DIRECTION_RTL);
+        search.setBackground(Ui.rr(this, P.scene ? 0x1FFFFFFF : P.surface, 14));
+        search.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
+        if (!query.isEmpty()) {
+            search.setText(query);
+            search.setSelection(query.length());
+        }
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable e) { scheduleSearch(e.toString()); }
+        });
+
+        LinearLayout holder = Ui.column(this);
+        holder.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        holder.addView(search, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(holder);
+        if (searchHadFocus) {
+            search.requestFocus();
+            search.setSelection(search.getText().length());
+        }
+    }
+
+    private void scheduleSearch(final String q) {
+        if (pendingSearch != null) ui.removeCallbacks(pendingSearch);
+        pendingSearch = new Runnable() {
+            public void run() {
+                query = q == null ? "" : q.trim();
+                if (body != null && body.getParent() != null) fillBody(body);
+            }
+        };
+        ui.postDelayed(pendingSearch, 220);
+    }
+
+    // ------------------------------------------------------------- body
+
+    private void fillBody(LinearLayout body) {
+        body.removeAllViews();
+        if (!query.isEmpty()) {
+            fillResults(body);
+            return;
+        }
         Store s = Store.get(this);
 
         if (!Data.userWordsReady) {
@@ -79,7 +173,21 @@ public class VocabActivity extends BaseActivity {
         body.addView(head);
         body.addView(Ui.gap(this, 12));
 
-        TextView all = Ui.button(this, P, Lang.s("ابحث في كل الكلمات"), P.surfaceAlt, P.primary, 14);
+        LinearLayout toggle = Ui.row(this);
+        TextView tTopic = segButton(Lang.s("حسب الموضوع"), byTopic, new View.OnClickListener() {
+            public void onClick(View v) { byTopic = true; render(); }
+        });
+        tTopic.setLayoutParams(halfLp(true));
+        TextView tLevel = segButton(Lang.s("حسب المستوى"), !byTopic, new View.OnClickListener() {
+            public void onClick(View v) { byTopic = false; render(); }
+        });
+        tLevel.setLayoutParams(halfLp(false));
+        toggle.addView(tTopic);
+        toggle.addView(tLevel);
+        body.addView(toggle);
+        body.addView(Ui.gap(this, 12));
+
+        TextView all = Ui.button(this, P, Lang.s("عرض كل الكلمات"), P.surfaceAlt, P.primary, 14);
         all.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openGroup("all"); }
         });
@@ -130,6 +238,108 @@ public class VocabActivity extends BaseActivity {
         TextView note = Ui.tv(this, Lang.s("كل كلمة فيها حقل «المصدر». الكلمات التجريبية مصدرها «تجريبي - يحتاج مراجعة»، فاستبدلها بكلماتك من شاشة الاستيراد."), 11, P.muted, false);
         body.addView(note);
     }
+
+    // ------------------------------------------------------------- results
+
+    private void fillResults(LinearLayout body) {
+        List<Word> all = Data.words();
+        matches.clear();
+        for (Word w : all) if (matchesQuery(w)) matches.add(w);
+        shown = 0;
+
+        countLine = Ui.tv(this, matches.size() + Lang.s(" نتيجة من ") + all.size(), 11, P.muted, false);
+        body.addView(countLine);
+        body.addView(Ui.gap(this, 8));
+
+        if (matches.isEmpty()) {
+            LinearLayout empty = Ui.card(this, P, 20, true);
+            empty.addView(Ui.tv(this, Lang.s("لا نتائج"), 15, P.ink, true));
+            empty.addView(Ui.tv(this, Lang.s("لا كلمة مطابقة لـ«") + query + Lang.s("». جرّب يابانية أقل أو معنى عربيا."), 12, P.muted, false));
+            body.addView(empty);
+            return;
+        }
+
+        resultsBox = Ui.column(this);
+        body.addView(resultsBox);
+        resultsFooter = Ui.column(this);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        flp.topMargin = Ui.dp(this, 10);
+        resultsFooter.setLayoutParams(flp);
+        body.addView(resultsFooter);
+        renderNextPage();
+    }
+
+    private boolean matchesQuery(Word w) {
+        if (query.isEmpty()) return true;
+        String q = query.toLowerCase();
+        return w.japanese.contains(query)
+                || w.readingJa.contains(query)
+                || w.readingAr.contains(query)
+                || w.romaji.toLowerCase().contains(q)
+                || w.meaningAr.contains(query)
+                || w.meaningEn.toLowerCase().contains(q)
+                || w.kind.contains(query)
+                || w.topic.contains(query);
+    }
+
+    private void renderNextPage() {
+        resultsFooter.removeAllViews();
+        int added = 0;
+        while (shown < matches.size() && added < PAGE) {
+            resultsBox.addView(resultRow(matches.get(shown++)));
+            added++;
+        }
+        int rest = matches.size() - shown;
+        if (rest <= 0) return;
+        TextView more = Ui.button(this, P, Lang.s("المزيد (") + rest + ")", P.surfaceAlt, P.primary, 13);
+        more.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { renderNextPage(); }
+        });
+        resultsFooter.addView(more);
+    }
+
+    private LinearLayout resultRow(final Word w) {
+        LinearLayout card = Ui.card(this, P, 14, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.bottomMargin = Ui.dp(this, 8);
+        card.setLayoutParams(clp);
+
+        LinearLayout row = Ui.row(this);
+        LinearLayout wt = Ui.column(this);
+        wt.setLayoutParams(Ui.lpW(1f));
+        wt.addView(Ui.jp(this, w.japanese, 21, P.ink));
+        String main = w.reading();
+        String sub = w.readingSub();
+        if (!main.isEmpty()) wt.addView(Ui.tv(this, main, 13, P.primary, true));
+        if (!sub.isEmpty()) wt.addView(Ui.tv(this, sub, 11, P.muted, false));
+        wt.addView(Ui.tv(this, w.meaningAr, 13, P.ink, false));
+        StringBuilder tags = new StringBuilder();
+        if (!w.level.isEmpty()) tags.append(w.level.toUpperCase());
+        if (!w.topic.isEmpty()) tags.append(tags.length() > 0 ? "  •  " : "").append(w.topic);
+        if (tags.length() > 0) wt.addView(Ui.tv(this, tags.toString(), 10, P.muted, false));
+        row.addView(wt);
+        card.addView(row);
+
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String src = w.source.isEmpty() ? "—" : w.source;
+                String text = w.japanese
+                        + (w.readingJa.isEmpty() ? "" : "\n" + w.readingJa)
+                        + (w.romaji.isEmpty() ? "" : "  •  " + w.romaji)
+                        + (w.readingAr.isEmpty() ? "" : "\n" + w.readingAr)
+                        + "\n\n" + w.meaningAr
+                        + (w.meaningEn.isEmpty() ? "" : "\n" + w.meaningEn)
+                        + (w.pos.isEmpty() ? "" : "\n\n" + w.pos)
+                        + "\n" + Lang.s("المصدر: ") + src;
+                info(w.japanese, text);
+            }
+        });
+        return card;
+    }
+
+    // ------------------------------------------------------------- cards
 
     private LinearLayout.LayoutParams halfLp(boolean first) {
         LinearLayout.LayoutParams lp = Ui.lpW(1f);

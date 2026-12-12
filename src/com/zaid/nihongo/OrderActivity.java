@@ -38,6 +38,14 @@ public class OrderActivity extends BaseActivity {
     }
 
     private void build() {
+        try {
+            buildInner();
+        } catch (Throwable t) {
+            showError(t, retryBuild);
+        }
+    }
+
+    private void buildInner() {
         queue.clear();
         List<Sentence> all = new ArrayList<Sentence>();
         String group = getIntent().getStringExtra("group");
@@ -53,6 +61,18 @@ public class OrderActivity extends BaseActivity {
     }
 
     private void render() {
+        try {
+            renderInner();
+        } catch (Throwable t) {
+            showError(t, retryBuild);
+        }
+    }
+
+    private final Runnable retryBuild = new Runnable() {
+        public void run() { build(); }
+    };
+
+    private void renderInner() {
         root.removeAllViews();
         setScene(R.drawable.bg_night_quiz, R.drawable.bg_light_quiz);
         topBar("ترتيب الجملة", 1);
