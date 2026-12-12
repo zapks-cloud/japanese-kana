@@ -101,33 +101,34 @@ public class UpdateDialog extends Dialog {
         }
         root.addView(meta);
 
-        // ---- release notes
+        // ---- release notes: always in a scroll area, capped once its real height is known
         String notes = rel.fullNotes.isEmpty() ? rel.notes : rel.fullNotes;
         if (!notes.isEmpty()) {
             root.addView(Ui.gap(act, 12));
-            TextView n = Ui.tv(act, notes, 12, P.ink, false);
+            final TextView n = Ui.tv(act, notes, 12, P.ink, false);
             n.setLineSpacing(Ui.dp(act, 3), 1f);
-            int lines = notes.split("\n").length;
-            if (lines > 6) {
-                ScrollView sc = new ScrollView(act);
-                sc.setVerticalScrollBarEnabled(true);
-                sc.addView(n);
-                int h = Ui.dp(act, 158);
-                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, h);
-                sc.setLayoutParams(slp);
-                sc.setBackground(Ui.rr(act, P.dark ? 0x1FFFFFFF : P.surfaceAlt, 16));
-                int pad = Ui.dp(act, 10);
-                sc.setPadding(pad, pad, pad, pad);
-                root.addView(sc);
-            } else {
-                LinearLayout box = Ui.column(act);
-                box.setBackground(Ui.rr(act, P.dark ? 0x1FFFFFFF : P.surfaceAlt, 16));
-                int pad = Ui.dp(act, 10);
-                box.setPadding(pad, pad, pad, pad);
-                box.addView(n);
-                root.addView(box);
-            }
+            final ScrollView sc = new ScrollView(act);
+            sc.setVerticalScrollBarEnabled(true);
+            sc.setBackground(Ui.rr(act, P.dark ? 0x1FFFFFFF : P.surfaceAlt, 16));
+            int pad = Ui.dp(act, 10);
+            sc.setPadding(pad, pad, pad, pad);
+            sc.addView(n, new android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+            root.addView(sc, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            // once measured, hold the notes at a fixed height so long notes scroll instead of
+            // pushing the buttons off the screen
+            sc.post(new Runnable() {
+                public void run() {
+                    int cap = Ui.dp(act, 168);
+                    if (n.getHeight() > cap) {
+                        ViewGroup.LayoutParams lp = sc.getLayoutParams();
+                        lp.height = cap;
+                        sc.setLayoutParams(lp);
+                    }
+                }
+            });
         }
 
         // ---- message line (permission explanation, errors)
