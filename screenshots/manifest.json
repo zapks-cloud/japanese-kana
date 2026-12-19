@@ -1,12 +1,23 @@
 {
   "package": "com.zaid.nihongo",
-  "captured_at_utc": "2026-12-19T14:34:47Z",
+  "captured_at_utc": "2026-12-19T14:41:52Z",
   "device": {
     "ro.product.model": "sdk_gphone64_x86_64",
     "ro.build.version.sdk": "33"
   },
   "screenshots": [
     "01-launch.png",
+    "daily-quiz.png",
+    "daily-quiz-scroll-1.png",
+    "vocab.png",
+    "vocab-scroll-1.png",
+    "grammar.png",
+    "grammar-scroll-1.png",
+    "sentences.png",
+    "sentences-scroll-1.png",
+    "tools.png",
+    "tools-scroll-1.png",
+    "11-tab-1.png",
     "12-tab-2.png",
     "12-tab-2-scroll-1.png",
     "13-tab-3.png"
@@ -14,7 +25,6 @@
   "missing": [
     "dup:02-start.png",
     "dup:04-main.png",
-    "dup:11-tab-1.png",
     "dup:11-tab-1-scroll-1.png",
     "dup:13-tab-3-scroll-1.png",
     "tap:التقدم",
