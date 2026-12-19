@@ -1,6 +1,6 @@
 {
   "package": "com.zaid.nihongo",
-  "captured_at_utc": "2026-12-19T13:48:36Z",
+  "captured_at_utc": "2026-12-19T13:54:58Z",
   "device": {
     "ro.product.model": "sdk_gphone64_x86_64",
     "ro.build.version.sdk": "33"
@@ -9,8 +9,13 @@
     "01-launch.png",
     "02-start.png",
     "04-main.png",
+    "11-tab-1.png",
+    "12-tab-2.png",
+    "13-tab-3.png",
     "30-scroll-1.png",
     "30-scroll-2.png"
   ],
-  "missing": []
+  "missing": [
+    "tap:التقدم"
+  ]
 }
