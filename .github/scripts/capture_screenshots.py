@@ -180,11 +180,40 @@ def bottom_tabs():
     return sorted(out, key=lambda t: -t[1])
 
 
+def resolve_activity():
+    """نشاط الإطلاق الحقيقي من الحزمة المثبّتة، لا تخميناً."""
+    out = adb("shell", "cmd", "package", "resolve-activity", "--brief", PKG).stdout.strip()
+    for line in reversed([l.strip() for l in out.splitlines() if l.strip()]):
+        if "/" in line and not line.startswith("priority"):
+            return line
+    return PKG + "/" + CONFIG.get("activity", ".MainActivity")
+
+
+def focused_package():
+    out = adb("shell", "dumpsys", "window").stdout
+    m = re.search(r"mCurrentFocus=Window\{[^}]*? ([\w\.]+)/", out or "")
+    return m.group(1) if m else ""
+
+
+def launch():
+    target = resolve_activity()
+    print("[launch] " + target, flush=True)
+    adb("shell", "am", "start", "-W", "-n", target)
+    time.sleep(3.0)
+    if focused_package() != PKG:
+        print("[launch] retry with monkey", flush=True)
+        adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        time.sleep(4.0)
+    print("[focus] " + (focused_package() or "?"), flush=True)
+
+
 def main():
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "am", "start", "-n", PKG + "/" + CONFIG.get("activity", ".MainActivity"))
     shot("01-launch.png", 1.2)
     time.sleep(CONFIG.get("launch_wait", 3.5))
+    if focused_package() != PKG:
+        launch()
     dismiss()
     shot("02-start.png", 0.5)
 
