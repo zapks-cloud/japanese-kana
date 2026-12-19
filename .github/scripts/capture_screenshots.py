@@ -31,7 +31,28 @@ CONFIG = {
         "حسناً"
     ],
     "tabs": [],
-    "extras": [],
+    "extras": [
+        [
+            "اختبار اليوم",
+            "daily-quiz"
+        ],
+        [
+            "المفردات",
+            "vocab"
+        ],
+        [
+            "القواعد",
+            "grammar"
+        ],
+        [
+            "الجمل",
+            "sentences"
+        ],
+        [
+            "أدوات",
+            "tools"
+        ]
+    ],
     "scroll_shots": 2,
     "scroll_after_tab": 1,
     "scroll_in_extras": 1
